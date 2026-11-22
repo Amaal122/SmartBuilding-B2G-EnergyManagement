@@ -17,3 +17,8 @@ Thumbs.db
 
 # Divers
 *.log
+
+# Données et notebooks
+data/raw/train.csv
+*.zip
+.ipynb_checkpoints/
