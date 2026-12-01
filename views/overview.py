@@ -14,7 +14,6 @@ from components.charts import (
     render_chart,
 )
 from components.energy_flow import energy_flow_diagram, flow_disclaimer
-from components.header import render_header
 from components.kpi_cards import kpi_grid
 from components.ui import balance_stats, panel_head
 from data.repository import ScenarioContext
@@ -33,11 +32,6 @@ def _tone(delta: float | None, good_when_up: bool) -> str:
 
 
 def render(ctx: ScenarioContext, config: dict[str, Any]) -> None:
-    render_header(
-        "Vue Générale",
-        "Consommation réelle, production solaire et bilan énergétique du bâtiment.",
-        config,
-    )
     df = ctx.frame
     if df.empty:
         st.error("Aucune donnée réelle disponible.")

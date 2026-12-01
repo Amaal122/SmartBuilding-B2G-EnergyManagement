@@ -24,9 +24,8 @@ st.set_page_config(
 )
 
 from components.sidebar import render_sidebar  # noqa: E402
-from components.ui import page_footer  # noqa: E402
 from data import repository  # noqa: E402
-from utils.config import APP_VERSION, get_config, init_session_state  # noqa: E402
+from utils.config import get_config, init_session_state  # noqa: E402
 from utils.theme import inject_css  # noqa: E402
 from views import (  # noqa: E402
     battery_grid,
@@ -64,8 +63,6 @@ def main() -> None:
 
     renderer = PAGES.get(page_key, overview.render)
     renderer(ctx, config)
-
-    page_footer(APP_VERSION)
 
 
 if __name__ == "__main__":

@@ -412,15 +412,3 @@ def demo_notice(text: str = "Données simulées localement — aucun équipement
 """,
         unsafe_allow_html=True,
     )
-
-
-def page_footer(version: str) -> None:
-    st.markdown(
-        f"""
-<div class="page-footer">
-  <div><strong>SBEMS</strong> · Smart Building Energy Management System · v{esc(version)}</div>
-  <div>Front-end démonstrateur · DEMO MODE – SIMULATED DATA · Aucune connexion backend / IoT</div>
-</div>
-""",
-        unsafe_allow_html=True,
-    )

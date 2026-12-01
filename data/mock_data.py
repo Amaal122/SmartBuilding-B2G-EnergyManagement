@@ -147,7 +147,7 @@ def generate_energy_data() -> pd.DataFrame:
     """Génère 14 jours de mesures horaires simulées et cohérentes."""
     rng = np.random.default_rng(SEED)
 
-    end = pd.Timestamp.now().floor("h")
+    end = pd.Timestamp.now(tz="Africa/Tunis").floor("h").tz_localize(None)
     timestamps = pd.date_range(
         end=end, periods=HISTORY_DAYS * 24, freq="h"
     )

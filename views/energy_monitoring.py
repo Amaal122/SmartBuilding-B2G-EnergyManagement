@@ -14,7 +14,6 @@ from components.charts import (
     fig_hourly_consumption,
     render_chart,
 )
-from components.header import render_header
 from components.kpi_cards import kpi_grid
 from components.ui import demo_notice, panel_head, status_pill
 from data.data_processing import ZONE_NAMES
@@ -28,11 +27,6 @@ from utils import formatting as fmt
 
 
 def render(ctx: ScenarioContext, config: dict[str, Any]) -> None:
-    render_header(
-        "Surveillance Énergétique",
-        "Analyse de la consommation électrique réelle : filtres, pointes et anomalies.",
-        config,
-    )
     frame = ctx.frame
     if frame.empty:
         st.error("Aucune mesure disponible.")
@@ -60,6 +54,10 @@ def render(ctx: ScenarioContext, config: dict[str, Any]) -> None:
                 options=list(calc.TIME_PERIODS.keys()),
                 key="energy_time",
             )
+        st.caption(
+            "Les heures et les plages horaires sont affichées en heure de Tunisie "
+            "(Africa/Tunis, UTC+1, sans heure d'été)."
+        )
 
     if isinstance(dates, (tuple, list)) and len(dates) == 2:
         start_date, end_date = dates

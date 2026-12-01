@@ -10,10 +10,12 @@ from __future__ import annotations
 import math
 from datetime import date, datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
 NBSP = "\u202f"  # espace fine insécable
+TUNISIA_TZ = ZoneInfo("Africa/Tunis")  # UTC+1, sans heure d'été
 
 MOIS_FR = [
     "janvier",
@@ -124,7 +126,17 @@ def _to_datetime(value: Any) -> datetime | None:
         return None
     if pd.isna(stamp):
         return None
+    # Les horodatages des CSV historiques sont naïfs (sans fuseau) : ils sont
+    # déjà interprétés comme l'heure locale de Tunisie. Les valeurs conscientes
+    # sont converties en Africa/Tunis (UTC+1, pas d'heure d'été).
+    if stamp.tzinfo is not None:
+        stamp = stamp.tz_convert(TUNISIA_TZ)
     return stamp.to_pydatetime()
+
+
+def now_tunisia() -> datetime:
+    """Heure courante en Tunisie (Africa/Tunis, UTC+1)."""
+    return datetime.now(TUNISIA_TZ)
 
 
 def fr_date(value: Any, long: bool = False) -> str:
@@ -179,7 +191,7 @@ def fr_relative_day(value: Any, reference: Any = None) -> str:
     stamp = _to_datetime(value)
     if stamp is None:
         return "—"
-    ref = _to_datetime(reference) or datetime.now()
+    ref = _to_datetime(reference) or now_tunisia()
     delta_days = (ref.date() - stamp.date()).days
     if delta_days == 0:
         return "Aujourd'hui"
@@ -205,4 +217,4 @@ def human_file_size(size_bytes: Any) -> str:
 def to_date(value: Any) -> date:
     """Convertit une valeur en datetime.date, avec repli sur aujourd'hui."""
     stamp = _to_datetime(value)
-    return stamp.date() if stamp else date.today()
+    return stamp.date() if stamp else now_tunisia().date()

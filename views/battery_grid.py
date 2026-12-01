@@ -14,7 +14,6 @@ from components.charts import (
     fig_sankey_balance,
     render_chart,
 )
-from components.header import render_header
 from components.ui import panel_head, stat_tiles, status_pill
 from data import repository
 from data.repository import ScenarioContext
@@ -39,11 +38,6 @@ def _params() -> BatteryParams:
 
 
 def render(ctx: ScenarioContext, config: dict[str, Any]) -> None:
-    render_header(
-        "Batterie & Réseau",
-        "Simulation du stockage : comparaison sans batterie / avec batterie.",
-        config,
-    )
     frame = ctx.frame
     if frame.empty:
         st.error("Aucune donnée disponible.")

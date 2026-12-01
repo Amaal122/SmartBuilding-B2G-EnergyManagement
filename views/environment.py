@@ -8,7 +8,6 @@ import pandas as pd
 import streamlit as st
 
 from components.charts import fig_temperature_trend, render_chart
-from components.header import render_header
 from components.ui import equipment_table, panel_head, sensor_grid, stat_tiles
 from data.mock_data import PROTOCOLS
 from data.repository import ScenarioContext
@@ -18,11 +17,6 @@ from utils.icons import icon
 
 
 def render(ctx: ScenarioContext, config: dict[str, Any]) -> None:
-    render_header(
-        "Environnement & Équipements",
-        "Météo réelle, ambiance intérieure simulée et inventaire des équipements.",
-        config,
-    )
     df = ctx.frame
     if df.empty:
         st.error("Aucune donnée disponible.")

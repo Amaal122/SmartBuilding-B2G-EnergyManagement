@@ -8,7 +8,6 @@ from typing import Any
 import pandas as pd
 import streamlit as st
 
-from components.header import render_header
 from components.ui import (
     dataset_card,
     panel_head,
@@ -64,11 +63,6 @@ def _read_upload(uploaded: Any) -> tuple[pd.DataFrame | None, str | None]:
 
 
 def render(ctx: ScenarioContext, config: dict[str, Any]) -> None:
-    render_header(
-        "Données & Configuration",
-        "Jeux de données réels, import/export et paramètres de simulation.",
-        config,
-    )
     if st.session_state.pop("config_saved", False):
         st.success("Configuration enregistrée pour cette session.")
     if st.session_state.pop("config_reset", False):

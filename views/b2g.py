@@ -11,7 +11,6 @@ from typing import Any
 
 import streamlit as st
 
-from components.header import render_header
 from components.ui import demo_notice, panel_head, section_heading, stat_tiles, status_pill
 from data import repository
 from data.repository import ScenarioContext
@@ -347,11 +346,6 @@ def _render_simple(ctx: ScenarioContext, config: dict[str, Any]) -> None:
 
 
 def render(ctx: ScenarioContext, config: dict[str, Any]) -> None:
-    render_header(
-        "B2G · Architecture & Business",
-        "Relier le microgrid, la plateforme digitale, la rentabilité et le déploiement.",
-        config,
-    )
     if ctx.frame.empty:
         st.error("Aucune donnée disponible pour construire la démonstration B2G.")
         return

@@ -14,7 +14,6 @@ from components.charts import (
     fig_weather_overview,
     render_chart,
 )
-from components.header import render_header
 from components.kpi_cards import kpi_grid
 from components.ui import panel_head
 from data.repository import ScenarioContext
@@ -27,11 +26,6 @@ PERIODS = {"24 heures": 1, "7 jours": 7, "14 jours": 14, "Tout": 100000}
 
 
 def render(ctx: ScenarioContext, config: dict[str, Any]) -> None:
-    render_header(
-        "Production Photovoltaïque",
-        "Production réelle de la centrale solaire et comparaison avec les besoins du bâtiment.",
-        config,
-    )
     df = ctx.frame
     if df.empty:
         st.error("Aucune production disponible.")
