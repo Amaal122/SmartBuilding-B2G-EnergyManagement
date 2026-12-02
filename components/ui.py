@@ -331,8 +331,6 @@ def battery_panel(
 
 def dataset_card(dataset: dict[str, Any], last_update: str = "—") -> None:
     status = str(dataset.get("status", "Simulation"))
-    tone = "good" if status == "Connecté" else ("bad" if status == "Absent" else "purple")
-    update_label = "dernière mesure" if status == "Connecté" else "maj simulée"
     st.markdown(
         f"""
 <div class="dataset-card">
@@ -344,7 +342,7 @@ def dataset_card(dataset: dict[str, Any], last_update: str = "—") -> None:
         <div class="dataset-desc">{esc(dataset.get("description", ""))}</div>
       </div>
     </div>
-    {status_pill(status, tone)}
+    {status_pill(status, "purple")}
   </div>
   <div class="dataset-facts">
     <div><div class="k">Lignes</div><div class="v">{fr_number(dataset.get("rows", 0), 0)}</div></div>
@@ -352,7 +350,7 @@ def dataset_card(dataset: dict[str, Any], last_update: str = "—") -> None:
     <div><div class="k">Fréquence</div><div class="v">{esc(dataset.get("frequency", "—"))}</div></div>
   </div>
   <div class="dataset-foot">
-    {icon("database", size=11)} {esc(dataset.get("source", ""))} · {update_label} {esc(last_update)}
+    {icon("database", size=11)} {esc(dataset.get("source", ""))} · maj simulée {esc(last_update)}
   </div>
 </div>
 """,
@@ -410,18 +408,6 @@ def demo_notice(text: str = "Données simulées localement — aucun équipement
         f"""
 <div class="flow-note">{icon("shield", size=14)}
   <div><strong>Mode démonstration.</strong> {esc(text)}</div>
-</div>
-""",
-        unsafe_allow_html=True,
-    )
-
-
-def page_footer(version: str) -> None:
-    st.markdown(
-        f"""
-<div class="page-footer">
-  <div><strong>SBEMS</strong> · Smart Building Energy Management System · v{esc(version)}</div>
-  <div>Front-end démonstrateur · DEMO MODE – SIMULATED DATA · Aucune connexion backend / IoT</div>
 </div>
 """,
         unsafe_allow_html=True,

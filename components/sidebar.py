@@ -1,20 +1,11 @@
-"""Barre latérale : marque, navigation et rappel du mode démonstration."""
+"""Barre latérale : marque, navigation, sélection du scénario et statuts."""
 
 from __future__ import annotations
 
-from typing import Any
-
-import pandas as pd
 import streamlit as st
 
-from data.csv_loader import (
-    DEFAULT_BUILDING_ID,
-    get_available_buildings,
-    get_building_info,
-    has_real_csv_data,
-)
-from utils.config import APP_NAME, APP_SHORT, APP_VERSION
-from utils.formatting import fr_datetime
+from data.repository import get_building_options
+from utils.config import APP_SHORT
 from utils.icons import icon
 
 NAV_ITEMS: list[tuple[str, str]] = [
@@ -26,11 +17,18 @@ NAV_ITEMS: list[tuple[str, str]] = [
     ("settings", ":material/folder_open:  Données & Configuration"),
 ]
 
+NAV_ITEMS.append(("b2g", ":material/account_tree:  B2G · Architecture & Business"))
+
+# Navigation simple : les pages avancées restent disponibles dans le code,
+# mais ne surchargent pas l'interface de démonstration.
+NAV_ITEMS = [item for item in NAV_ITEMS if item[0] not in {"environment", "settings"}]
+
 PAGE_KEYS = {label: key for key, label in NAV_ITEMS}
 
 
-def render_sidebar(latest_timestamp: pd.Timestamp | None = None) -> tuple[str, int]:
-    """Affiche la navigation et retourne (page_key, building_id)."""
+def render_sidebar() -> str:
+    """Affiche la navigation et retourne la clé de page sélectionnée."""
+    options = get_building_options()
     with st.sidebar:
         st.markdown(
             f"""
@@ -53,78 +51,41 @@ def render_sidebar(latest_timestamp: pd.Timestamp | None = None) -> tuple[str, i
             key="nav_page",
         )
 
-        # --- Sélecteur de bâtiment (CSV uniquement) ---
-        building_id = DEFAULT_BUILDING_ID
-        csv_connected = has_real_csv_data()
-        if csv_connected:
-            buildings = get_available_buildings()
-            labels = [b["label"] for b in buildings]
-            ids = [b["id"] for b in buildings]
-            default_idx = ids.index(DEFAULT_BUILDING_ID) if DEFAULT_BUILDING_ID in ids else 0
-
-            st.markdown('<div class="side-section-label">Bâtiment analysé</div>', unsafe_allow_html=True)
-            selected_label = st.selectbox(
-                "Bâtiment",
-                options=labels,
-                index=default_idx,
-                key="selected_building",
-                label_visibility="collapsed",
-                help="Choisir un bâtiment de bureaux ASHRAE avec 744 heures de données complètes.",
+        st.markdown('<div class="side-section-label">Scénario de données</div>', unsafe_allow_html=True)
+        if options:
+            labels = [option["label"] for option in options]
+            ids = [option["id"] for option in options]
+            current_id = int(st.session_state.get("scenario_building", 520))
+            index = ids.index(current_id) if current_id in ids else ids.index(520) if 520 in ids else 0
+            chosen = st.selectbox(
+                "Bâtiment (données ASHRAE réelles)",
+                options=ids,
+                format_func=lambda value: next(
+                    (option["label"] for option in options if option["id"] == value),
+                    f"Bâtiment {value}",
+                ),
+                index=index,
+                key="scenario_building",
+                help="174 bâtiments de bureaux disposant de 744 heures de mesures complètes.",
             )
-            building_id = ids[labels.index(selected_label)]
-            binfo = get_building_info(building_id)
-            sqft_str = f"{binfo['sqft']:,} ft²" if binfo.get("sqft") else "—"
-            st.markdown(
-                f'<div class="side-status" style="margin-top:4px">'
-                f'<div class="side-status-row"><span>ID</span><span class="val">#{building_id}</span></div>'
-                f'<div class="side-status-row"><span>Surface</span><span class="val">{sqft_str}</span></div>'
-                f'</div>',
-                unsafe_allow_html=True,
+            st.number_input(
+                "Couverture PV modélisée (%)",
+                min_value=10.0,
+                max_value=150.0,
+                value=float(st.session_state.get("pv_ratio", 0.75)) * 100.0,
+                step=5.0,
+                key="pv_ratio_pct",
+                help=(
+                    "La production réelle de la centrale est mise à l'échelle pour "
+                    "représenter ce pourcentage de la consommation du bâtiment. "
+                    "Ce bilan est modélisé, pas mesuré."
+                ),
             )
-
-        last_measure = (
-            fr_datetime(latest_timestamp) if latest_timestamp is not None else "—"
-        )
-        if csv_connected:
-            banner = """
-<div class="side-demo">
-  <div class="side-demo-head"><span class="pulse-dot"></span> DONNÉES KAGGLE</div>
-  <p>Séries énergétiques ASHRAE + PV Solar Plant 1.<br>
-  Batterie et capteurs intérieurs estimés.</p>
-</div>"""
-            status_rows = """
-  <div class="side-status-row"><span>Mode</span><span class="val">CSV préparés</span></div>
-  <div class="side-status-row"><span>Source</span><span class="val">data/processed/</span></div>
-  <div class="side-status-row"><span>Base CSV</span><span class="val">3 fichiers liés</span></div>
-  <div class="side-status-row"><span>Passerelle IoT</span><span class="val off">Non connectée</span></div>"""
-            measure_label = "Dernière mesure CSV"
+            st.session_state["pv_ratio"] = float(st.session_state["pv_ratio_pct"]) / 100.0
+            st.session_state["building_id"] = int(chosen)
         else:
-            banner = """
-<div class="side-demo">
-  <div class="side-demo-head"><span class="pulse-dot"></span> DEMO MODE</div>
-  <p>Données synthétiques générées localement. Aucun capteur, onduleur,
-  compteur ou batterie physique n'est connecté.</p>
-</div>"""
-            status_rows = """
-  <div class="side-status-row"><span>Mode</span><span class="val">Simulation</span></div>
-  <div class="side-status-row"><span>Backend</span><span class="val off">Non connecté</span></div>
-  <div class="side-status-row"><span>Base de données</span><span class="val off">Non configurée</span></div>
-  <div class="side-status-row"><span>Passerelle IoT</span><span class="val off">Non connectée</span></div>"""
-            measure_label = "Dernière mesure simulée"
+            st.warning("Aucun jeu de données réel trouvé dans data/.")
+            st.session_state["building_id"] = 520
+            st.session_state["pv_ratio"] = 0.75
 
-        st.markdown(
-            f"""
-{banner}
-<div class="side-status">
-{status_rows}
-</div>
-<div class="side-footer">
-  <div>{icon("clock", size=11)} {measure_label}</div>
-  <div style="color:#A9C4E2;margin-top:2px">{last_measure}</div>
-  <div style="margin-top:9px"><strong>{APP_NAME}</strong><br>Version {APP_VERSION}</div>
-</div>
-""",
-            unsafe_allow_html=True,
-        )
-
-    return PAGE_KEYS.get(selection, "overview"), building_id
+    return PAGE_KEYS.get(selection, "overview")
