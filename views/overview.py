@@ -25,8 +25,10 @@ from components.ui import (
     demo_notice,
     panel_head,
     section_heading,
+    stat_tiles,
     status_pill,
 )
+from data.csv_loader import has_real_csv_data
 from data.mock_data import get_end_use_data
 from utils import calculations as calc
 from utils import formatting as fmt
@@ -88,10 +90,12 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
         end_use = end_use[end_use["timestamp"] > period["timestamp"].min()]
 
     last_ts = calc.latest_timestamp(df)
+    csv_connected = has_real_csv_data()
+    hours_label = "heures mesurées" if csv_connected else "heures simulées"
     with control_right:
         st.markdown(
             f'<div class="filter-bar" style="justify-content:flex-end">'
-            f'{icon("database", size=13)} {fmt.fr_number(len(period), 0)} heures simulées · '
+            f'{icon("database", size=13)} {fmt.fr_number(len(period), 0)} {hours_label} · '
             f'{fmt.fr_number(kpis["days"], 0)} jours · dernière mesure {fmt.fr_datetime(last_ts)}'
             f"</div>",
             unsafe_allow_html=True,
@@ -187,7 +191,7 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
                 "accent": "amber",
                 "delta": fmt.fr_points(kpis["soc_delta"]) if kpis["soc_delta"] is not None else "—",
                 "delta_tone": _delta_tone(kpis["soc_delta"], good_when_up=True),
-                "note": "dernière mesure simulée",
+                "note": "SOC estimé (dernière heure)",
                 "spark": period["battery_soc"].tail(24).tolist(),
             },
         ],
@@ -201,7 +205,7 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
         panel_head(
             "Consommation vs production solaire",
             "Énergie horaire sur la période sélectionnée — échelle en kWh",
-            tag="Données simulées",
+            tag="Données Kaggle" if csv_connected else "Données simulées",
             icon_name="activity",
         )
         render_chart(fig_consumption_vs_solar(period), key="ov_cons_solar")
@@ -211,7 +215,7 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
         with st.container(border=True):
             panel_head(
                 "Répartition de la consommation",
-                "Ventilation horaire par usage final (simulation)",
+                "Ventilation horaire par usage final",
                 tag="kWh",
                 icon_name="layers",
             )
@@ -267,18 +271,82 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
             )
 
     # ------------------------------------------------------------------
+    # Indicateurs B2G — Building-to-Grid
+    # ------------------------------------------------------------------
+    section_heading(
+        "Indicateurs B2G — Building-to-Grid",
+        "Performance de l'interaction bâtiment–réseau sur la période analysée.",
+        right_html=status_pill("Données Kaggle", "good") if csv_connected else status_pill("Simulation", "purple"),
+        kicker="B2G",
+    )
+
+    coverage_pct = kpis.get("coverage")
+    autoconso_ratio = kpis.get("autoconsumption")
+    surplus_val = float(kpis.get("surplus", 0.0) or 0.0)
+    self_consumed_val = float(kpis.get("self_consumed", 0.0) or 0.0)
+    revenue = surplus_val * 0.06
+    savings = self_consumed_val * float(config.get("energy_cost", 0.2516))
+    curr = currency_symbol(config)
+
+    stat_tiles(
+        [
+            {
+                "label": "Taux de couverture PV",
+                "value": fmt.fr_number(coverage_pct, 1) if coverage_pct is not None else "—",
+                "unit": "%",
+                "icon": "leaf",
+                "accent": "green",
+                "sub": "autoconsommation / consommation totale",
+            },
+            {
+                "label": "Taux d'autoconsommation",
+                "value": fmt.fr_number(autoconso_ratio, 1) if autoconso_ratio is not None else "—",
+                "unit": "%",
+                "icon": "sun",
+                "accent": "mint",
+                "sub": "PV autoconsommée / PV produite",
+            },
+            {
+                "label": "Surplus injecté réseau",
+                "value": fmt.fr_number(surplus_val, 0),
+                "unit": "kWh",
+                "icon": "trend-up",
+                "accent": "sky",
+                "sub": f"revenu estimé {fmt.fr_number(revenue, 0)} {curr}",
+            },
+            {
+                "label": "Économies réalisées",
+                "value": fmt.fr_number(savings, 0),
+                "unit": curr,
+                "icon": "euro",
+                "accent": "amber",
+                "sub": "vs achat réseau pur",
+            },
+        ],
+        columns=4,
+    )
+
+    # ------------------------------------------------------------------
     # Alertes
     # ------------------------------------------------------------------
     alerts = calc.build_alerts(df, kpis)
     section_heading(
         "Alertes actives",
-        "Constats issus du scénario simulé — aucune action de pilotage réel n'est déclenchée.",
+        (
+            "Constats basés sur les données Kaggle ASHRAE + Solar Plant 1."
+            if csv_connected
+            else "Constats issus du scénario simulé — aucune action de pilotage réel n'est déclenchée."
+        ),
         right_html=alert_count_badge(alerts),
         kicker="SURVEILLANCE",
     )
     alert_cards(alerts)
 
     demo_notice(
-        "Les KPI, graphiques et alertes sont générés à partir d'un jeu de données "
+        "Les KPI, graphiques et alertes sont calculés à partir des données Kaggle préparées "
+        "(ASHRAE electricity + Solar Plant 1, Mai–Juin 2020). La batterie et les capteurs "
+        "intérieurs sont estimés."
+        if csv_connected
+        else "Les KPI, graphiques et alertes sont générés à partir d'un jeu de données "
         "synthétique local. Aucun service externe, capteur ou API n'est sollicité."
     )

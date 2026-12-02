@@ -25,6 +25,7 @@ from components.ui import (
     stat_tiles,
     status_pill,
 )
+from data.csv_loader import has_real_csv_data
 from utils import calculations as calc
 from utils import formatting as fmt
 from utils.config import currency_symbol
@@ -34,10 +35,16 @@ PERIOD_OPTIONS = {"24 heures": 1, "7 jours": 7, "14 jours": 14}
 
 
 def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
+    csv_connected = has_real_csv_data()
     render_header(
         "Batterie & Réseau",
-        "Suivi du stockage simulé et des échanges avec le réseau électrique : "
-        "état de charge, import, surplus potentiel et bilan énergétique.",
+        (
+            "Suivi du stockage estimé et des échanges avec le réseau électrique (données Kaggle) : "
+            "état de charge, import, surplus potentiel et bilan énergétique."
+            if csv_connected
+            else "Suivi du stockage simulé et des échanges avec le réseau électrique : "
+            "état de charge, import, surplus potentiel et bilan énergétique."
+        ),
         config,
     )
 
@@ -66,9 +73,10 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
     daily = calc.daily_summary(period)
 
     with control_right:
+        ts_label = "Dernière mesure CSV" if csv_connected else "Dernière mesure simulée"
         st.markdown(
             f'<div class="filter-bar" style="justify-content:flex-end">'
-            f'{icon("clock", size=13)} Dernière mesure simulée : '
+            f'{icon("clock", size=13)} {ts_label} : '
             f'{fmt.fr_datetime(calc.latest_timestamp(period))}</div>',
             unsafe_allow_html=True,
         )
@@ -79,7 +87,7 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
     section_heading(
         "A. Surveillance de la batterie",
         "Indicateur visuel, état de charge et évolution sur la période · aucune commande physique.",
-        right_html=status_pill("Stockage simulé", "purple"),
+        right_html=status_pill("SOC estimé" if csv_connected else "Stockage simulé", "info" if csv_connected else "purple"),
         kicker="STOCKAGE",
     )
 
@@ -107,7 +115,7 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
 <div class="flow-note">
   {icon("shield", size=14)}
   <div><strong>Batterie non pilotée.</strong> La charge et la décharge sont
-  illustratives et ne déclenchent aucun ordre vers un système réel.</div>
+  illustratives{" (batterie non présente dans les données Kaggle)" if csv_connected else ""} et ne déclenchent aucun ordre vers un système réel.</div>
 </div>
 """,
                 unsafe_allow_html=True,
@@ -116,7 +124,7 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
         with st.container(border=True):
             panel_head(
                 "Évolution du State of Charge",
-                "Trajectoire horaire du SOC simulé, plage cible 20–90 %",
+                "Trajectoire horaire du SOC estimé, plage cible 20–90 %" if csv_connected else "Trajectoire horaire du SOC simulé, plage cible 20–90 %",
                 tag="% SOC",
                 icon_name="activity",
             )
@@ -162,7 +170,7 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
                 "unit": "",
                 "icon": "plug",
                 "accent": "green" if grid["tone"] == "good" else "blue",
-                "sub": "dernière mesure simulée",
+                "sub": "dernière heure CSV" if csv_connected else "dernière mesure simulée",
             },
             {
                 "label": "Dépendance au réseau",
@@ -179,7 +187,11 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
     with st.container(border=True):
         panel_head(
             "Échanges réseau horaires",
-            "Import réel simulé et surplus PV potentiel — les deux flux ne se cumulent jamais",
+            (
+                "Import réseau calculé et surplus PV potentiel (ASHRAE + Solar Plant 1)"
+                if csv_connected
+                else "Import réel simulé et surplus PV potentiel — les deux flux ne se cumulent jamais"
+            ),
             tag="kWh / h",
             icon_name="activity",
         )
@@ -224,8 +236,8 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
     with st.container(border=True):
         panel_head(
             "Flux batterie illustratifs",
-            "Charge et décharge simulées — hors bilan réseau de cette version",
-            tag="Simulation",
+            "Charge et décharge estimées — hors bilan réseau de cette version",
+            tag="Estimé" if csv_connected else "Simulation",
             icon_name="battery-charge",
         )
         render_chart(fig_battery_flows(daily), key="bat_flows")
@@ -242,7 +254,7 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
         )
         rows = [
             ("Demande du bâtiment", kpis["consumption"], "Somme horaire"),
-            ("Production photovoltaïque", kpis["solar"], "Production solaire simulée"),
+            ("Production photovoltaïque", kpis["solar"], "Solar Plant 1 (Kaggle)" if csv_connected else "Production solaire simulée"),
             ("Solaire autoconsommée", kpis["self_consumed"], "min(consommation, PV) cumulé"),
             ("Import réseau", kpis["grid_import"], "max(0, consommation − PV)"),
             ("Surplus potentiel", kpis["surplus"], "max(0, PV − consommation)"),
@@ -287,6 +299,9 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
         )
 
     demo_notice(
-        "La batterie et les échanges réseau sont entièrement simulés. "
+        "Les échanges réseau (import et surplus) sont calculés depuis les données Kaggle "
+        "(ASHRAE + Solar Plant 1). Le stockage batterie (SOC) reste illustratif."
+        if csv_connected
+        else "La batterie et les échanges réseau sont entièrement simulés. "
         "Aucun BMS, onduleur ou compteur bidirectionnel n'est connecté."
     )

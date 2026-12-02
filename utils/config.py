@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import streamlit as st
 
+from data.csv_loader import has_real_csv_data
+
 APP_NAME = "Smart Building Energy Management System"
 APP_SHORT = "SBEMS"
 APP_VERSION = "1.0.0"
-DEMO_LABEL = "DEMO MODE – SIMULATED DATA"
+DEMO_LABEL = "KAGGLE CSV · DONNÉES PRÉPARÉES" if has_real_csv_data() else "DEMO MODE – SIMULATED DATA"
 
 DEFAULT_CONFIG: dict[str, object] = {
     "building_name": "Smart Campus Building",

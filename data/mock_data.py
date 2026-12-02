@@ -1,12 +1,10 @@
-"""Couche d'accès aux données — version simulation.
+"""Couche d'accès aux données — raccordée aux CSV Kaggle (avec repli simulation).
 
 Le reste de l'application ne consomme que ``get_energy_data()``,
-``get_zone_data()`` et ``get_end_use_data()``. Lors de l'intégration d'un
-backend réel (CSV ASHRAE, base de données, MQTT, Modbus, BACnet), seules les
-implémentations de ces fonctions devront être remplacées.
-
-Toutes les séries sont générées localement avec une graine fixe : les
-graphiques restent cohérents d'un rafraîchissement à l'autre.
+``get_zone_data()`` et ``get_end_use_data()``. Lorsqu'ils sont présents, les
+fichiers préparés dans ``data/processed/`` (``smart_building.csv``,
+``electricity_office.csv``, ``solar_final.csv``) alimentent directement le
+dashboard ; sinon, la simulation déterministe sert de solution de repli.
 """
 
 from __future__ import annotations
@@ -15,9 +13,19 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+from data.csv_loader import (
+    BATTERY_REFERENCE_KWH,
+    DEFAULT_BUILDING_ID,
+    get_available_buildings,
+    get_building_info,
+    get_processed_datasets_info,
+    has_real_csv_data,
+    load_energy_from_csv,
+    simulate_battery,
+)
+
 SEED = 20261119
 HISTORY_DAYS = 14
-BATTERY_REFERENCE_KWH = 200.0
 
 ZONE_DEFINITIONS = [
     {"name": "RDC · Accueil", "share": 0.17},
@@ -38,17 +46,17 @@ END_USE_NAMES = [
 ]
 
 PV_INSTALLATION = {
-    "panels": 380,
-    "panel_power_wc": 395,
+    "panels": 34,
+    "panel_power_wc": "N/A",
     "capacity_kwp": 150.1,
-    "inverter": "Onduleur central triphasé — 150 kW",
+    "inverter": "34 onduleurs — Solar Plant 1 (Kaggle)",
     "inverter_kw": 150.0,
-    "inverter_status": "En service (simulé)",
+    "inverter_status": "En service (données Kaggle 2020)" if has_real_csv_data() else "En service (simulé)",
     "orientation": "Sud",
     "tilt": "30°",
 }
 
-DATASETS = [
+DATASETS = get_processed_datasets_info() if has_real_csv_data() else [
     {
         "key": "ashrae",
         "name": "ASHRAE — Consommation bâtiment",
@@ -103,44 +111,6 @@ def _day_cloud_factors(timestamps: pd.DatetimeIndex, rng: np.random.Generator) -
         else:
             factors[day] = float(rng.uniform(0.86, 1.0))
     return np.array([factors[d] for d in dates], dtype=float)
-
-
-def _simulate_battery(
-    consumption_kwh: np.ndarray,
-    solar_kwh: np.ndarray,
-    capacity_kwh: float,
-    rng: np.random.Generator,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Simule une série de SOC illustrative (hors bilan réseau simplifié).
-
-    Le bilan réseau reste volontairement limité à la formule demandée :
-        grid_import = max(0, consommation - production PV)
-        surplus     = max(0, production PV - consommation)
-
-    La batterie est présentée comme un objet de démonstration : sa série de SOC
-    ne sert pas au calcul des flux réseau et ne représente aucun pilotage réel.
-    """
-    soc = np.zeros_like(consumption_kwh)
-    charge = np.zeros_like(consumption_kwh)
-    discharge = np.zeros_like(consumption_kwh)
-    level = 64.0  # SOC initial simulé (%)
-
-    for i in range(len(consumption_kwh)):
-        if solar_kwh[i] > 1.0:
-            room_kwh = max(0.0, (94.0 - level) / 100.0 * capacity_kwh)
-            charge_kwh = min(solar_kwh[i] * 0.42, room_kwh)
-            level += charge_kwh / capacity_kwh * 100.0
-            charge[i] = charge_kwh
-        else:
-            available_kwh = max(0.0, (level - 12.0) / 100.0 * capacity_kwh)
-            discharge_kwh = min(consumption_kwh[i] * 0.33, available_kwh)
-            level -= discharge_kwh / capacity_kwh * 100.0
-            discharge[i] = discharge_kwh
-        # Bruit très léger pour éviter une courbe parfaitement mécanique.
-        level = float(np.clip(level + rng.normal(0, 0.08), 0.0, 100.0))
-        soc[i] = level
-
-    return soc, charge, discharge
 
 
 def generate_energy_data() -> pd.DataFrame:
@@ -199,7 +169,7 @@ def generate_energy_data() -> pd.DataFrame:
     grid_export = np.maximum(0.0, solar_kw - consumption_kw)
 
     # --- Batterie (illustration) -----------------------------------------
-    soc, battery_charge, battery_discharge = _simulate_battery(
+    soc, battery_charge, battery_discharge = simulate_battery(
         consumption_kw, solar_kw, BATTERY_REFERENCE_KWH, rng
     )
 
@@ -345,22 +315,23 @@ def generate_end_use_data(energy_df: pd.DataFrame) -> pd.DataFrame:
 # Point d'accès unique pour l'interface
 # ---------------------------------------------------------------------------
 @st.cache_data(show_spinner=False)
-def get_energy_data() -> pd.DataFrame:
-    """Retourne les mesures énergétiques.
+def get_energy_data(building_id: int = DEFAULT_BUILDING_ID) -> pd.DataFrame:
+    """Retourne les mesures énergétiques depuis les CSV préparés (ou simulation en repli).
 
-    Version actuelle : données simulées.
-    Version future : lecture CSV / base de données / passerelle IoT.
+    ``building_id`` est ignoré si les CSV ne sont pas disponibles (mode simulation).
     """
+    if has_real_csv_data():
+        return _validate_energy_data(load_energy_from_csv(building_id))
     return generate_energy_data()
 
 
 @st.cache_data(show_spinner=False)
-def get_zone_data() -> pd.DataFrame:
-    """Retourne la consommation horaire par zone (simulée)."""
-    return generate_zone_data(get_energy_data())
+def get_zone_data(building_id: int = DEFAULT_BUILDING_ID) -> pd.DataFrame:
+    """Retourne la consommation horaire par zone."""
+    return generate_zone_data(get_energy_data(building_id))
 
 
 @st.cache_data(show_spinner=False)
-def get_end_use_data() -> pd.DataFrame:
-    """Retourne la consommation horaire par usage final (simulée)."""
-    return generate_end_use_data(get_energy_data())
+def get_end_use_data(building_id: int = DEFAULT_BUILDING_ID) -> pd.DataFrame:
+    """Retourne la consommation horaire par usage final."""
+    return generate_end_use_data(get_energy_data(building_id))

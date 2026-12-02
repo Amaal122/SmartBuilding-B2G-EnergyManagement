@@ -17,6 +17,7 @@ from components.ui import (
     system_row,
     upload_note,
 )
+from data.csv_loader import has_real_csv_data
 from data.mock_data import DATASETS
 from utils.config import (
     APP_VERSION,
@@ -72,23 +73,29 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
     # ==================================================================
     # Gestion des jeux de données
     # ==================================================================
+    csv_connected = has_real_csv_data()
     section_heading(
         "Gestion des jeux de données",
-        "Jeux de données simulés, prêts à être remplacés par des sources réelles.",
-        right_html=status_pill("Mode simulation", "purple"),
+        (
+            "Jeux de données préparés sous Kaggle et raccordés depuis data/processed/."
+            if csv_connected
+            else "Jeux de données simulés, prêts à être remplacés par des sources réelles."
+        ),
+        right_html=(
+            status_pill("CSV connectés", "good")
+            if csv_connected
+            else status_pill("Mode simulation", "purple")
+        ),
         kicker="DATASETS",
     )
 
-    dataset_left, dataset_right = st.columns(2, gap="medium")
-    for column, dataset, upload_label in (
-        (dataset_left, DATASETS[0], "Importer un CSV ASHRAE"),
-        (dataset_right, DATASETS[1], "Importer un CSV photovoltaïque"),
-    ):
+    dataset_cols = st.columns(len(DATASETS), gap="medium")
+    for column, dataset in zip(dataset_cols, DATASETS):
         with column:
             dataset_card(dataset, last_update)
             st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
             uploaded = st.file_uploader(
-                upload_label,
+                f"Remplacer {dataset['key']}.csv",
                 type=["csv"],
                 key=f"upload_{dataset['key']}",
                 help="Contrôle visuel de préparation. Aucun fichier n'est analysé.",
@@ -104,8 +111,12 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
 
     with st.container(border=True):
         panel_head(
-            "Aperçu du jeu de données simulé",
-            "Huit dernières lignes — structure prête pour l'intégration future",
+            "Aperçu du jeu de données actif",
+            (
+                "Huit dernières lignes de data/processed/smart_building.csv"
+                if csv_connected
+                else "Huit dernières lignes — structure prête pour l'intégration future"
+            ),
             tag="Aperçu",
             icon_name="table",
         )
@@ -276,8 +287,16 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
     # ==================================================================
     section_heading(
         "Informations système",
-        "État des composants de l'application — front-end uniquement.",
-        right_html=status_pill("Aucun backend", "bad"),
+        (
+            "État des composants de l'application — raccordée aux CSV Kaggle."
+            if csv_connected
+            else "État des composants de l'application — front-end uniquement."
+        ),
+        right_html=(
+            status_pill("CSV connectés", "good")
+            if csv_connected
+            else status_pill("Aucun backend", "bad")
+        ),
         kicker="DIAGNOSTIC",
     )
 
@@ -291,9 +310,19 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
                 icon_name="layers",
             )
             system_row("Version de l'application", APP_VERSION, "neutral", "layers")
-            system_row("Mode courant", "Simulation", "purple", "eye")
-            system_row("Backend", "Non connecté", "bad", "server")
-            system_row("Base de données", "Non configurée", "bad", "database")
+            system_row(
+                "Mode courant",
+                "CSV Kaggle (données préparées)" if csv_connected else "Simulation",
+                "good" if csv_connected else "purple",
+                "eye",
+            )
+            system_row(
+                "Source CSV",
+                "Connectée (data/processed)" if csv_connected else "Non connecté",
+                "good" if csv_connected else "bad",
+                "server",
+            )
+            system_row("Base de données SQL", "Non configurée (CSV utilisés)", "info" if csv_connected else "bad", "database")
     with system_right:
         with st.container(border=True):
             panel_head(
@@ -303,8 +332,18 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
                 icon_name="activity",
             )
             system_row("Passerelle IoT", "Non connectée", "bad", "wifi-off")
-            system_row("Source de données", "Jeu synthétique local", "info", "file")
-            system_row("Dernière mesure simulée", fmt.fr_datetime(latest_ts), "neutral", "clock")
+            system_row(
+                "Source de données",
+                "smart_building.csv (744 h)" if csv_connected else "Jeu synthétique local",
+                "good" if csv_connected else "info",
+                "file",
+            )
+            system_row(
+                "Dernière mesure",
+                fmt.fr_datetime(latest_ts),
+                "neutral",
+                "clock",
+            )
             system_row("Persistance", "Désactivée", "neutral", "database")
 
     st.markdown(

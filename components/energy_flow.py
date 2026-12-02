@@ -11,6 +11,7 @@ from typing import Any
 
 import streamlit as st
 
+from data.csv_loader import has_real_csv_data
 from utils.formatting import fr_number
 from utils.icons import icon
 
@@ -22,6 +23,13 @@ def _value(value: Any, decimals: int = 0) -> str:
 
 
 def energy_flow_diagram(kpis: dict[str, Any], battery_capacity: float) -> None:
+    csv_connected = has_real_csv_data()
+    solar_sub = "Période analysée · Solar Plant 1" if csv_connected else "Période analysée · donnée simulée"
+    grid_sub = "Fourniture électrique · calculée" if csv_connected else "Fourniture électrique · simulée"
+    bat_sub = "estimée" if csv_connected else "simulé"
+    bat_legend = "Stockage estimé" if csv_connected else "Stockage simulé"
+    surplus_sub = "Export réseau potentiel" if csv_connected else "Export réseau non simulé"
+
     solar = float(kpis.get("solar") or 0.0)
     self_consumed = float(kpis.get("self_consumed") or 0.0)
     grid_import = float(kpis.get("grid_import") or 0.0)
@@ -74,7 +82,7 @@ def energy_flow_diagram(kpis: dict[str, Any], battery_capacity: float) -> None:
   <text x="48" y="98" font-size="27" font-weight="800" fill="{NAVY}">
     {_value(solar)}<tspan font-size="12" font-weight="600" fill="#64748B"> kWh</tspan>
   </text>
-  <text x="48" y="122" font-size="10.5" fill="#64748B">Période analysée · donnée simulée</text>
+  <text x="48" y="122" font-size="10.5" fill="#64748B">{solar_sub}</text>
 
   <!-- Import réseau -->
   <rect x="24" y="240" width="252" height="112" rx="15" fill="#EFF6FF" stroke="#BFDBFE"/>
@@ -83,7 +91,7 @@ def energy_flow_diagram(kpis: dict[str, Any], battery_capacity: float) -> None:
   <text x="48" y="308" font-size="27" font-weight="800" fill="{NAVY}">
     {_value(grid_import)}<tspan font-size="12" font-weight="600" fill="#64748B"> kWh</tspan>
   </text>
-  <text x="48" y="332" font-size="10.5" fill="#64748B">Fourniture électrique · simulée</text>
+  <text x="48" y="332" font-size="10.5" fill="#64748B">{grid_sub}</text>
 
   <!-- Bâtiment -->
   <rect x="374" y="115" width="252" height="150" rx="16" fill="#F8FAFC" stroke="#CBD5E1"/>
@@ -108,7 +116,7 @@ def energy_flow_diagram(kpis: dict[str, Any], battery_capacity: float) -> None:
     {soc_value}
   </text>
   <text x="748" y="122" font-size="10.5" fill="#64748B">
-    Capacité {fr_number(battery_capacity, 0)} kWh · simulé
+    Capacité {fr_number(battery_capacity, 0)} kWh · {bat_sub}
   </text>
 
   <!-- Surplus -->
@@ -118,12 +126,12 @@ def energy_flow_diagram(kpis: dict[str, Any], battery_capacity: float) -> None:
   <text x="748" y="308" font-size="27" font-weight="800" fill="{NAVY}">
     {_value(surplus)}<tspan font-size="12" font-weight="600" fill="#64748B"> kWh</tspan>
   </text>
-  <text x="748" y="332" font-size="10.5" fill="#64748B">Export réseau non simulé</text>
+  <text x="748" y="332" font-size="10.5" fill="#64748B">{surplus_sub}</text>
 </svg>
 <div class="flow-legend">
   <span><i style="background:#10B981"></i> Production solaire</span>
   <span><i style="background:#2563EB"></i> Consommation / réseau</span>
-  <span><i style="background:#F59E0B"></i> Stockage simulé</span>
+  <span><i style="background:#F59E0B"></i> {bat_legend}</span>
   <span><i style="background:#0B2545"></i> Bâtiment</span>
 </div>
 </div>

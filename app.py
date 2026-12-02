@@ -1,7 +1,7 @@
 """SBEMS — Smart Building Energy Management System.
 
-Point d'entrée Streamlit. L'application est volontairement limitée au
-front-end : toutes les données proviennent de ``data.mock_data``.
+Dashboard de supervision énergétique B2G raccordé aux données Kaggle
+(ASHRAE electricity + Solar Plant 1 · Mai–Juin 2020).
 """
 
 from __future__ import annotations
@@ -17,15 +17,15 @@ st.set_page_config(
     menu_items={
         "About": (
             "SBEMS — Smart Building Energy Management System\n\n"
-            "Démonstrateur front-end · DEMO MODE – SIMULATED DATA\n"
-            "Aucune connexion backend, base de données ou IoT."
+            "Données Kaggle : ASHRAE Building #520 + Solar Plant 1 · Mai–Juin 2020\n"
+            "Projet B2G – Gestion Énergétique des Bâtiments Tertiaires."
         )
     },
 )
 
 from components.sidebar import render_sidebar  # noqa: E402
 from components.ui import page_footer  # noqa: E402
-from data.mock_data import get_energy_data  # noqa: E402
+from data.mock_data import DEFAULT_BUILDING_ID, get_energy_data  # noqa: E402
 from utils.calculations import latest_timestamp  # noqa: E402
 from utils.config import APP_VERSION, get_config, init_session_state  # noqa: E402
 from utils.theme import inject_css  # noqa: E402
@@ -52,8 +52,9 @@ def main() -> None:
     inject_css()
     init_session_state()
 
-    df = get_energy_data()
-    page_key = render_sidebar(latest_timestamp(df))
+    page_key, building_id = render_sidebar(st.session_state.get("_last_ts"))
+    df = get_energy_data(building_id)
+    st.session_state["_last_ts"] = latest_timestamp(df)
     config = get_config()
 
     renderer = PAGES.get(page_key, overview.render)

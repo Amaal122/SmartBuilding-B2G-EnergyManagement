@@ -22,6 +22,7 @@ from components.ui import (
     section_heading,
     status_pill,
 )
+from data.csv_loader import has_real_csv_data
 from data.mock_data import PV_INSTALLATION
 from utils import calculations as calc
 from utils import formatting as fmt
@@ -37,10 +38,16 @@ def _delta_tone(delta: float | None, good_when_up: bool = True) -> str:
 
 
 def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
+    csv_connected = has_real_csv_data()
     render_header(
         "Production Photovoltaïque",
-        "Suivi de la production solaire simulée : puissance, énergie journalière, "
-        "autoconsommation et état de l'installation photovoltaïque.",
+        (
+            "Suivi de la production solaire (Solar Plant 1 · Kaggle) : puissance, énergie journalière, "
+            "autoconsommation et état de l'installation photovoltaïque."
+            if csv_connected
+            else "Suivi de la production solaire simulée : puissance, énergie journalière, "
+            "autoconsommation et état de l'installation photovoltaïque."
+        ),
         config,
     )
 
@@ -77,15 +84,21 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
     )
 
     with control_right:
+        ts_label = "Dernière mesure CSV" if csv_connected else "Dernière mesure simulée"
         st.markdown(
             f'<div class="filter-bar" style="justify-content:flex-end">'
-            f'{icon("clock", size=13)} Dernière mesure simulée : {fmt.fr_datetime(latest["timestamp"])}</div>',
+            f'{icon("clock", size=13)} {ts_label} : {fmt.fr_datetime(latest["timestamp"])}</div>',
             unsafe_allow_html=True,
         )
 
     # ------------------------------------------------------------------
     # Indicateur de statut
     # ------------------------------------------------------------------
+    telemetry_msg = (
+        "Production issue de Solar Plant 1 (Kaggle), mise à l'échelle sur le bâtiment."
+        if csv_connected
+        else "Aucune télémétrie d'onduleur réelle n'est reçue."
+    )
     st.markdown(
         f"""
 <div class="flow-note" style="background:#F0FDF4;border:1px solid #BBF7D0">
@@ -96,7 +109,7 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
       {status_pill(status["pill"], status["tone"])}
       <span style="color:#047857;font-weight:700">· {fmt.fr_power(current_power, 1)}</span>
     </div>
-    <div style="margin-top:2px">{status["message"]} Aucune télémétrie d'onduleur réelle n'est reçue.</div>
+    <div style="margin-top:2px">{status["message"]} {telemetry_msg}</div>
   </div>
 </div>
 """,
@@ -175,7 +188,11 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
     with st.container(border=True):
         panel_head(
             "Puissance solaire produite",
-            "Profil horaire simulé — production nulle la nuit, maximale autour de midi",
+            (
+                "Profil horaire Solar Plant 1 (Kaggle) — production nulle la nuit, maximale autour de midi"
+                if csv_connected
+                else "Profil horaire simulé — production nulle la nuit, maximale autour de midi"
+            ),
             tag="kWh / h",
             icon_name="sun",
         )
@@ -216,14 +233,18 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
         with st.container(border=True):
             panel_head(
                 "Installation photovoltaïque",
-                "Caractéristiques simulées du champ PV du bâtiment",
-                tag="Simulation",
+                (
+                    "Caractéristiques du champ PV (Solar Plant 1 · Kaggle)"
+                    if csv_connected
+                    else "Caractéristiques simulées du champ PV du bâtiment"
+                ),
+                tag="Kaggle CSV" if csv_connected else "Simulation",
                 icon_name="solar-panel",
             )
             st.markdown(
                 f"""
 <div class="dataset-facts" style="margin-top:2px;border-top:none;padding-top:0">
-  <div><div class="k">Panneaux</div><div class="v">{fmt.fr_number(PV_INSTALLATION["panels"], 0)}</div></div>
+  <div><div class="k">Onduleurs</div><div class="v">{fmt.fr_number(PV_INSTALLATION["panels"], 0)}</div></div>
   <div><div class="k">Puissance installée</div><div class="v">{fmt.fr_number(capacity, 1)} kWc</div></div>
   <div><div class="k">Onduleur</div><div class="v">{fmt.fr_number(PV_INSTALLATION["inverter_kw"], 0)} kW</div></div>
   <div><div class="k">Orientation</div><div class="v">Sud · {PV_INSTALLATION["tilt"]}</div></div>
@@ -232,15 +253,20 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
 </div>
 <div class="flow-note" style="margin-top:12px">
   {icon("info", size=14)}
-  <div><strong>Valeurs simulées.</strong> Aucun onduleur, compteur de production
-  ou capteur d'irradiance n'est connecté. La production estimée correspond à la
-  moyenne de la période analysée.</div>
+  <div><strong>{"Données Kaggle (Solar Plant 1)." if csv_connected else "Valeurs simulées."}</strong> {
+      "Les 34 onduleurs de Solar Plant 1 sont agrégés et mis à l'échelle pour le bâtiment."
+      if csv_connected
+      else "Aucun onduleur, compteur de production ou capteur d'irradiance n'est connecté."
+  } La production estimée correspond à la moyenne de la période analysée.</div>
 </div>
 """,
                 unsafe_allow_html=True,
             )
 
     demo_notice(
-        "Le profil solaire est synthétique (lever 7 h, coucher 18 h, nébulosité scénarisée). "
+        "Production PV : Solar Plant 1 (Kaggle) · 34 onduleurs · Mai–Juin 2020. "
+        "Mise à l'échelle : la production PV couvre ~75 % de la consommation ASHRAE."
+        if csv_connected
+        else "Le profil solaire est synthétique (lever 7 h, coucher 18 h, nébulosité scénarisée). "
         "Il ne provient ni d'un onduleur ni d'un service météo."
     )

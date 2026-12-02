@@ -331,6 +331,8 @@ def battery_panel(
 
 def dataset_card(dataset: dict[str, Any], last_update: str = "—") -> None:
     status = str(dataset.get("status", "Simulation"))
+    tone = "good" if status == "Connecté" else ("bad" if status == "Absent" else "purple")
+    update_label = "dernière mesure" if status == "Connecté" else "maj simulée"
     st.markdown(
         f"""
 <div class="dataset-card">
@@ -342,7 +344,7 @@ def dataset_card(dataset: dict[str, Any], last_update: str = "—") -> None:
         <div class="dataset-desc">{esc(dataset.get("description", ""))}</div>
       </div>
     </div>
-    {status_pill(status, "purple")}
+    {status_pill(status, tone)}
   </div>
   <div class="dataset-facts">
     <div><div class="k">Lignes</div><div class="v">{fr_number(dataset.get("rows", 0), 0)}</div></div>
@@ -350,7 +352,7 @@ def dataset_card(dataset: dict[str, Any], last_update: str = "—") -> None:
     <div><div class="k">Fréquence</div><div class="v">{esc(dataset.get("frequency", "—"))}</div></div>
   </div>
   <div class="dataset-foot">
-    {icon("database", size=11)} {esc(dataset.get("source", ""))} · maj simulée {esc(last_update)}
+    {icon("database", size=11)} {esc(dataset.get("source", ""))} · {update_label} {esc(last_update)}
   </div>
 </div>
 """,

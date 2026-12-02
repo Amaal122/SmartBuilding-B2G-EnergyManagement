@@ -19,6 +19,7 @@ from components.ui import (
     stat_tiles,
     status_pill,
 )
+from data.csv_loader import has_real_csv_data
 from data.mock_data import PROTOCOLS
 from utils import calculations as calc
 from utils import formatting as fmt
@@ -26,10 +27,16 @@ from utils.icons import icon
 
 
 def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
+    csv_connected = has_real_csv_data()
     render_header(
         "Environnement & Équipements",
-        "Surveillance simulée du confort intérieur, de l'occupation, de l'éclairage, "
-        "du CVC et inventaire des équipements IoT du bâtiment.",
+        (
+            "Suivi du confort intérieur, de l'occupation, de l'éclairage, "
+            "du CVC et inventaire des équipements IoT (estimés à partir des données ASHRAE)."
+            if csv_connected
+            else "Surveillance simulée du confort intérieur, de l'occupation, de l'éclairage, "
+            "du CVC et inventaire des équipements IoT du bâtiment."
+        ),
         config,
     )
 
@@ -62,7 +69,7 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
       {status_pill(comfort_label, comfort_tone)}
       <span style="color:{comfort_color};font-weight:700">· {fmt.fr_number(indoor, 1)} °C · {fmt.fr_number(humidity, 0)} % HR</span>
     </div>
-    <div style="margin-top:2px">Ambiance intérieure estimée à partir de capteurs simulés.
+    <div style="margin-top:2px">{"Ambiance intérieure estimée à partir de la consommation ASHRAE." if csv_connected else "Ambiance intérieure estimée à partir de capteurs simulés."}
     Aucune régulation réelle du CVC n'est effectuée.</div>
   </div>
 </div>
@@ -86,7 +93,7 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
                 "unit": "°C",
                 "icon": "sun",
                 "accent": "sky",
-                "sub": "mesure simulée en toiture",
+                "sub": "données Solar Plant 1 (Kaggle)" if csv_connected else "mesure simulée en toiture",
             },
             {
                 "label": "Équipements disponibles",
@@ -112,7 +119,7 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
     # Capteurs
     # ------------------------------------------------------------------
     section_heading(
-        "Capteurs IoT simulés",
+        "Capteurs IoT estimés" if csv_connected else "Capteurs IoT simulés",
         "Chaque carte présente le nom du point de mesure, la valeur, l'unité et l'état du capteur.",
         right_html=status_pill("6 points de mesure", "info"),
         kicker="ENVIRONNEMENT",
@@ -128,7 +135,7 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
         with st.container(border=True):
             panel_head(
                 "Températures sur 24 heures",
-                "Intérieure et extérieure — profils simulés",
+                "Extérieure (Solar Plant 1) et intérieure (estimée)" if csv_connected else "Intérieure et extérieure — profils simulés",
                 tag="°C",
                 icon_name="thermometer",
             )
@@ -148,7 +155,7 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
     # ------------------------------------------------------------------
     section_heading(
         "Parc d'équipements",
-        "Inventaire fonctionnel et dernier horodatage de mesure simulé.",
+        "Inventaire fonctionnel et dernier horodatage CSV." if csv_connected else "Inventaire fonctionnel et dernier horodatage de mesure simulé.",
         right_html=status_pill("1 équipement hors ligne", "bad"),
         kicker="INVENTAIRE",
     )
@@ -162,7 +169,7 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
         equipment_table(equipment)
         st.markdown(
             f'<div class="upload-note">{icon("info", size=12)} '
-            "Les horodatages sont ceux de la dernière mesure synthétique. "
+            f'{"Les horodatages proviennent des fichiers CSV Kaggle. " if csv_connected else "Les horodatages sont ceux de la dernière mesure synthétique. "}'
             "La passerelle IoT reste volontairement hors ligne dans cette version.</div>",
             unsafe_allow_html=True,
         )
@@ -171,6 +178,9 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
     info_panel_protocols(PROTOCOLS)
 
     demo_notice(
-        "Les capteurs, états et valeurs environnementales sont synthétiques. "
+        "La température extérieure provient de Solar Plant 1 (Kaggle) ; l'ambiance intérieure, "
+        "l'occupation et les capteurs sont estimés à partir de la consommation ASHRAE."
+        if csv_connected
+        else "Les capteurs, états et valeurs environnementales sont synthétiques. "
         "Aucun bus MQTT, Modbus ou BACnet n'est ouvert et aucune donnée terrain n'est reçue."
     )

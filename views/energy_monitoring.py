@@ -23,6 +23,7 @@ from components.ui import (
     section_heading,
     status_pill,
 )
+from data.csv_loader import has_real_csv_data
 from data.mock_data import ZONE_NAMES, get_zone_data
 from utils import calculations as calc
 from utils import formatting as fmt
@@ -50,10 +51,16 @@ def _style_status(value: str) -> str:
 
 
 def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
+    csv_connected = has_real_csv_data()
     render_header(
         "Surveillance Énergétique",
-        "Analyse de la consommation électrique du bâtiment par heure, par jour et par zone. "
-        "Filtres interactifs appliqués à un jeu de mesures simulées.",
+        (
+            "Analyse de la consommation électrique du bâtiment par heure, par jour et par zone. "
+            "Filtres interactifs appliqués aux données ASHRAE (Kaggle)."
+            if csv_connected
+            else "Analyse de la consommation électrique du bâtiment par heure, par jour et par zone. "
+            "Filtres interactifs appliqués à un jeu de mesures simulées."
+        ),
         config,
     )
 
@@ -232,7 +239,7 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
     with st.container(border=True):
         panel_head(
             "Analyse de la pointe de demande",
-            "Puissance maximale horaire par jour et seuil de surveillance simulé",
+            "Puissance maximale horaire par jour et seuil de surveillance configuré",
             tag="kW",
             icon_name="trend-up",
         )
@@ -245,7 +252,11 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
     # ------------------------------------------------------------------
     section_heading(
         "Journal des mesures",
-        "Dernières lignes correspondant aux filtres actifs · horodatage simulé.",
+        (
+            "Dernières lignes correspondant aux filtres actifs · données ASHRAE (Kaggle)."
+            if csv_connected
+            else "Dernières lignes correspondant aux filtres actifs · horodatage simulé."
+        ),
         right_html=status_pill(f"{fmt.fr_number(len(filtered_zones), 0)} mesures", "info"),
         kicker="DONNÉES DÉTAILLÉES",
     )
@@ -291,7 +302,7 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
             st.download_button(
                 "Exporter en CSV",
                 data=csv,
-                file_name="sbems_mesures_simulees.csv",
+                file_name="sbems_mesures_kaggle.csv" if csv_connected else "sbems_mesures_simulees.csv",
                 mime="text/csv",
                 key="energy_export",
             )
@@ -304,6 +315,9 @@ def render(df: pd.DataFrame, config: dict[str, Any]) -> None:
             )
 
     demo_notice(
-        "Les mesures, statuts et pointes sont calculés à partir des données synthétiques. "
+        "Les mesures, statuts et pointes sont calculés à partir des données ASHRAE Kaggle "
+        "(ventilation par zone estimée). Aucun compteur communicant n'est relié en temps réel."
+        if csv_connected
+        else "Les mesures, statuts et pointes sont calculés à partir des données synthétiques. "
         "Aucun compteur communicant n'est relié à l'application."
     )
